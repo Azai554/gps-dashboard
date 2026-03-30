@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>GPS Dashboard</title>
+
+  <!-- Force better landscape behavior -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <style>
+    body {
+      font-family: "Times New Roman", serif;
+      text-align: center;
+      background: #ffffff;
+      color: #000000;
+      margin: 0;
+      padding: 0;
+    }
+
+    .container {
+      display: flex;
+      flex-direction: row; /* landscape layout */
+      justify-content: space-around;
+      align-items: center;
+      height: 100vh;
+    }
+
+    .main {
+      flex: 2;
+    }
+
+    .side {
+      flex: 1;
+    }
+
+    h1 {
+      font-size: 40px;
+    }
+
+    .speed {
+      font-size: 120px; /* BIG number */
+      font-weight: bold;
+    }
+
+    .info {
+      font-size: 24px;
+      margin: 10px;
+    }
+
+    button {
+      padding: 12px;
+      margin: 8px;
+      font-size: 18px;
+      font-family: "Times New Roman", serif;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="main">
+    <h1>Speed</h1>
+    <div class="speed" id="speed">0</div>
+    <div class="info">km/h</div>
+  </div>
+
+  <div class="side">
+    <div class="info">Avg: <span id="avgSpeed">0</span> km/h</div>
+    <div class="info">Distance: <span id="distance">0</span> km</div>
+    <div class="info">Heading: <span id="heading">-</span></div>
+
+    <button onclick="startTracking()">Start</button>
+    <button onclick="resetOdometer()">Reset</button>
+  </div>
+
+</div>
+
+<script>
+let watchId;
+let lastPosition = null;
+let totalDistance = 0;
+let startTime;
+
+function startTracking() {
+  totalDistance = 0;
+  startTime = Date.now();
+
+  watchId = navigator.geolocation.watchPosition(updatePosition, error, {
+    enableHighAccuracy: true,
+    maximumAge: 0,
+    timeout: 5000
+  });
+}
+
+function updatePosition(position) {
+  let speed = position.coords.speed;
+  let lat = position.coords.latitude;
+  let lon = position.coords.longitude;
+
+  if (speed == null) speed = 0;
+  speed = speed * 3.6;
+
+  document.getElementById("speed").innerText = speed.toFixed(1);
+
+  if (lastPosition) {
+    let dist = getDistance(
+      lastPosition.lat, lastPosition.lon,
+      lat, lon
+    );
+    totalDistance += dist;
+  }
+
+  lastPosition = { lat, lon };
+
+  document.getElementById("distance").innerText =
+    (totalDistance / 1000).toFixed(2);
+
+  let totalTime = (Date.now() - startTime) / 3600000;
+  let avg = totalDistance / 1000 / totalTime;
+
+  document.getElementById("avgSpeed").innerText =
+    avg.toFixed(1);
+}
+
+function resetOdometer() {
+  totalDistance = 0;
+  startTime = Date.now();
+}
+
+function getDistance(lat1, lon1, lat2, lon2) {
+  let R = 6371000;
+  let dLat = (lat2 - lat1) * Math.PI / 180;
+  let dLon = (lon2 - lon1) * Math.PI / 180;
+
+  let a =
+    Math.sin(dLat/2) * Math.sin(dLat/2) +
+    Math.cos(lat1*Math.PI/180) *
+    Math.cos(lat2*Math.PI/180) *
+    Math.sin(dLon/2) * Math.sin(dLon/2);
+
+  let c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+
+  return R * c;
+}
+
+function error(err) {
+  alert("GPS Error: " + err.message);
+}
+
+// Compass
+window.addEventListener("deviceorientation", function(event) {
+  let dir = event.alpha;
+
+  if (dir != null) {
+    document.getElementById("heading").innerText = getDirection(dir);
+  }
+});
+
+function getDirection(deg) {
+  if (deg >= 315 || deg < 45) return "N";
+  if (deg >= 45 && deg < 135) return "E";
+  if (deg >= 135 && deg < 225) return "S";
+  if (deg >= 225 && deg < 315) return "W";
+}
+</script>
+
+</body>
+</html>
